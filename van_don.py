@@ -1,63 +1,105 @@
+def make_parcels():
+    return [
+        {"code": "JT8402193752", "receiver": "Nguyen Van A"},
+        {"code": "JT2604559019", "receiver": "Tran Thi B"},
+        {"code": "JT1234567890", "receiver": "Le Van C"}
+    ]
+
+# Làm sạch mã vận đơn 
 def clean(text):
     if text == "":
         return ""
 
-    char = text[0].upper()
+    char = text[0]
+
     if char == " " or char == "-":
         return clean(text[1:])
 
-    return char + clean(text[1:])
+    return char.upper() + clean(text[1:])
 
-def luhn_sum(digits, double=False):
+# Tính tổng Luhn 
+def luhn_sum(digits, double_next):
     if digits == "":
         return 0
 
-    number = int(digits[-1])
-    if double:
-        number *= 2
-        if number > 9:
-            number -= 9
+    digit = int(digits[-1])
 
-    return number + luhn_sum(digits[:-1], not double)
+    if double_next:
+        digit = digit * 2
+        if digit > 9:
+            digit -= 9
 
+    return digit + luhn_sum(digits[:-1], not double_next)
+
+# Kiểm tra định dạng mã vận đơn
 def valid_format(code):
-    code = clean(code)
-
     if len(code) != 12:
         return False
 
     if code[:2] != "JT":
         return False
 
-    digits = code[2:]
-    if not digits.isdigit():
-        return False
+    return code[2:].isdigit()
 
-    return True
-
-def is_valid(code):
+# Kiểm tra mã vận đơn
+def check_code(code):
     code = clean(code)
 
     if not valid_format(code):
         return False
 
-    digits = code[2:]
+    return luhn_sum(code[2:], False) % 10 == 0
 
-    return luhn_sum(digits, False) % 10 == 0
+# Tạo mã vận đơn từ 9 chữ số đầu
+def create_code(digits):
+    digits = clean(digits)
 
-def check_digit(first_nine):
-    if len(first_nine) != 9 or not first_nine.isdigit():
+    if len(digits) != 9 or not digits.isdigit():
         return None
 
-    total = luhn_sum(first_nine, True)
-    return (10 - total % 10) % 10
+    total = luhn_sum(digits, True)
+    check_digit = (10 - total % 10) % 10
 
+    return "JT" + digits + str(check_digit)
+
+# Nhận đơn hàng
+def receive(parcels, code, receiver):
+    code = clean(code)
+    receiver = receiver.strip()
+
+    if not valid_format(code):
+        return "Lỗi: Mã vận đơn phải gồm JT và 10 chữ số"
+
+    if not check_code(code):
+        return "Mã vận đơn sai chữ số kiểm tra"
+
+    if receiver == "":
+        return "Lỗi: Người nhận không được để trống"
+
+    if find_parcel(parcels, code):
+        return "Lỗi: Mã vận đơn đã được nhận"
+
+    parcels.append({"code": code, "receiver": receiver})
+    return "Nhận đơn thành công"
+
+# Tìm đơn hàng 
+def find_parcel(parcels, code, index=0):
+    if index >= len(parcels):
+        return False
+
+    if parcels[index]["code"] == code:
+        return True
+
+    return find_parcel(parcels, code, index + 1)
+
+# Lọc các mã sai 
 def invalid_codes(codes):
-    if len(codes) == 0:
+    if codes == []:
         return []
 
-    code = clean(codes[0])
-    if not is_valid(code):
-        return [code] + invalid_codes(codes[1:])
+    first = clean(codes[0])
+
+    if not check_code(first):
+        return [first] + invalid_codes(codes[1:])
 
     return invalid_codes(codes[1:])

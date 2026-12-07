@@ -1,107 +1,118 @@
 from van_don import (
     make_parcels,
     clean,
-    valid_format,
-    is_valid,
-    check_digit,
-    invalid_codes,
-    receive
+    check_code,
+    create_code,
+    receive,
+    invalid_codes
 )
 
-def check_waybill():
+def show_menu():
+    print("\n===== J&T EXPRESS - BƯU CỤC THỦ ĐỨC =====")
+    print("1. Kiểm tra mã vận đơn")
+    print("2. Nhận đơn")
+    print("3. Kiểm tra lô mã của đối tác")
+    print("4. Xem đơn đã nhận")
+    print("5. Thoát")
+
+# Kiểm tra mã
+def check_menu():
     print("1. Kiểm tra một mã  2. Tính chữ số kiểm tra")
-    choice = input("Chọn: ").strip()
+    choice = input("Chọn: ")
 
     if choice == "1":
-        raw_code = input("Mã vận đơn: ")
-        code = clean(raw_code)
+        code = clean(input("Mã vận đơn: "))
 
-        if not valid_format(code):
+        if len(code) != 12 or code[:2] != "JT" or not code[2:].isdigit():
             print("Lỗi: Mã vận đơn phải gồm JT và 10 chữ số")
-        elif is_valid(code):
+        elif check_code(code):
             print(f"Mã {code} hợp lệ.")
         else:
             print(f"Mã {code} sai chữ số kiểm tra.")
 
     elif choice == "2":
-        first_nine = input("9 chữ số đầu: ").strip()
+        digits = input("9 chữ số đầu: ")
+        result = create_code(digits)
 
-        if len(first_nine) != 9 or not first_nine.isdigit():
-            print("Lỗi: Vui lòng nhập đúng 9 chữ số")
-            return
-
-        digit = check_digit(first_nine)
-        print(f"Mã đầy đủ: JT{first_nine}{digit}")
+        if result is None:
+            print("Lỗi: Vui lòng nhập đúng 9 chữ số.")
+        else:
+            print(f"Mã đầy đủ: {result}")
 
     else:
         print("Lựa chọn không hợp lệ.")
 
-def add_parcel(parcels):
-    raw_code = input("Mã vận đơn: ")
-    code = clean(raw_code)
+# Nhận đơn
+def receive_menu(parcels):
+    code = input("Mã vận đơn: ")
+    receiver = input("Người nhận: ")
 
-    if not valid_format(code):
-        print("Lỗi: Mã vận đơn phải gồm JT và 10 chữ số")
-        return
+    result = receive(parcels, code, receiver)
+    print(result)
 
-    if not is_valid(code):
-        print("Mã vận đơn sai chữ số kiểm tra")
-        return
+# Kiểm tra lô mã
+def batch_check():
+    text = input("Nhập các mã vận đơn (cách nhau bởi dấu phẩy): ")
 
-    recipient = input("Tên người nhận: ").strip()
-    result = receive(parcels, code, recipient)
+    codes = text.split(",")
+    codes = clean_batch(codes)
 
-    if result is not None:
-        print(result)
-
-def check_batch():
-    raw_codes = input("Nhập các mã vận đơn: ")
-
-    codes = raw_codes.split(",")
-    wrong_codes = invalid_codes(codes)
+    invalid = invalid_codes(codes)
     total = len(codes)
-    valid = total - len(wrong_codes)
+    valid = total - len(invalid)
 
     print(f"Hợp lệ {valid}/{total} mã.")
 
-    if len(wrong_codes) > 0:
-        print("Mã sai: " + ", ".join(wrong_codes))
+    if invalid:
+        print("Mã sai: " + ", ".join(invalid))
 
+# Làm sạch danh sách mã 
+def clean_batch(codes):
+    if codes == []:
+        return []
+
+    return [clean(codes[0])] + clean_batch(codes[1:])
+
+# Xem đơn đã nhận
 def show_parcels(parcels):
-    if len(parcels) == 0:
-        print("Chưa có đơn hàng nào.")
+    print("\n===== DANH SÁCH ĐƠN ĐÃ NHẬN =====")
+
+    if not parcels:
+        print("Chưa có đơn hàng.")
         return
 
-    for parcel in parcels:
-        print(parcel)
+    show_parcels_recursive(parcels)
+
+def show_parcels_recursive(parcels, index=0):
+    if index >= len(parcels):
+        return
+
+    parcel = parcels[index]
+
+    print(f"Mã: {parcel['code']} - Người nhận: {parcel['receiver']}")
+    show_parcels_recursive(parcels, index + 1)
 
 def main():
     parcels = make_parcels()
 
     while True:
-        print("\n===== J&T EXPRESS - BƯU CỤC THỦ ĐỨC =====")
-        print("1. Kiểm tra mã vận đơn")
-        print("2. Nhận đơn")
-        print("3. Kiểm tra lô mã của đối tác")
-        print("4. Xem đơn đã nhận")
-        print("5. Thoát")
-
-        choice = input("Chọn chức năng (1-5): ").strip()
+        show_menu()
+        choice = input("Chọn chức năng (1-5): ")
 
         if choice == "1":
-            check_waybill()
+            check_menu()
 
         elif choice == "2":
-            add_parcel(parcels)
+            receive_menu(parcels)
 
         elif choice == "3":
-            check_batch()
+            batch_check()
 
         elif choice == "4":
             show_parcels(parcels)
 
         elif choice == "5":
-            print("Cảm ơn quý khách. Hẹn gặp lại!")
+            print("Đã thoát chương trình.")
             break
 
         else:
